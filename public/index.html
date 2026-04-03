@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
+<title>SkyWatch AI — Smart Flight Price Alerts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#09090b;--bg1:#111113;--bg2:#18181b;--bg3:#1c1c1f;--bg4:#27272a;--bg5:#3f3f46;
+  --line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.13);
+  --a:#f59e0b;--a2:#fbbf24;
+  --green:#10b981;--red:#ef4444;--blue:#3b82f6;
+  --t1:#fafafa;--t2:#a1a1aa;--t3:#71717a;--t4:#52525b;--t5:#3f3f46;
+  --mono:'JetBrains Mono',monospace;
+  --sans:'Plus Jakarta Sans',sans-serif;
+  --r:8px;--r2:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--t1);font-family:var(--sans);min-height:100vh;font-size:14px;line-height:1.5;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(ellipse 900px 600px at 10% -5%,rgba(245,158,11,.05) 0%,transparent 65%),
+             radial-gradient(ellipse 600px 500px at 90% 110%,rgba(245,158,11,.03) 0%,transparent 60%)}
+.app{position:relative;z-index:1;max-width:1060px;margin:0 auto;padding:0 16px 80px}
+
+/* ── NAV ── */
+nav{display:flex;align-items:center;justify-content:space-between;padding:20px 0 18px;border-bottom:1px solid var(--line);margin-bottom:22px}
+.logo{display:flex;align-items:center;gap:11px}
+.lmark{width:40px;height:40px;background:linear-gradient(135deg,#92400e,#f59e0b);border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:19px;box-shadow:0 0 0 1px rgba(245,158,11,.3),0 4px 20px rgba(245,158,11,.18)}
+.lname{font-size:20px;font-weight:800;letter-spacing:-.5px}
+.lname b{color:var(--a)}
+.lsub{font-size:10px;color:var(--t4);font-family:var(--mono);letter-spacing:1.5px;text-transform:uppercase;margin-top:1px}
+.npill{display:flex;align-items:center;gap:6px;padding:6px 13px;background:var(--bg2);border:1px solid var(--line);border-radius:99px;font-family:var(--mono);font-size:11px;color:var(--t3)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blk 2.5s ease-in-out infinite}
+@keyframes blk{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.7)}}
+
+/* ── TICKER ── */
+.ticker{background:var(--bg1);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:20px;display:flex;align-items:center;height:38px}
+.tick-lbl{padding:0 14px;font-family:var(--mono);font-size:9px;color:var(--a);text-transform:uppercase;letter-spacing:2px;flex-shrink:0;border-right:1px solid var(--line);height:100%;display:flex;align-items:center;background:rgba(245,158,11,.04)}
+.tick-scroll{flex:1;overflow:hidden;position:relative;height:100%}
+.tick-track{display:flex;position:absolute;top:0;left:0;height:100%;align-items:center;animation:scroll 55s linear infinite}
+@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.tick-item{display:flex;align-items:center;gap:5px;padding:0 18px;font-family:var(--mono);font-size:11px;color:var(--t3);border-right:1px solid var(--line);height:100%;white-space:nowrap}
+.tick-item b{color:var(--t1);font-weight:500}
+.tick-up{color:#fca5a5;font-size:10px}.tick-dn{color:#6ee7b7;font-size:10px}.tick-fl{color:var(--t5);font-size:10px}
+.tick-refresh{padding:0 12px;cursor:pointer;color:var(--t4);font-size:14px;border-left:1px solid var(--line);height:100%;display:flex;align-items:center;flex-shrink:0;transition:color .15s;background:none;border-top:none;border-bottom:none;border-right:none}
+.tick-refresh:hover{color:var(--a)}
+
+/* ── TABS ── */
+.tabs{display:flex;gap:2px;background:var(--bg1);border:1px solid var(--line);border-radius:12px;padding:3px;margin-bottom:20px}
+.tab{flex:1;padding:8px 14px;border:none;border-radius:9px;background:transparent;color:var(--t3);font-family:var(--sans);font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:6px}
+.tab.on{background:var(--bg4);color:var(--t1);border:1px solid var(--line2)}
+.tab:hover:not(.on){color:var(--t2)}
+.pnl{display:none}.pnl.on{display:block;animation:up .22s ease}
+@keyframes up{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ── CARD ── */
+.card{background:var(--bg1);border:1px solid var(--line);border-radius:var(--r2);padding:22px}
+.card+.card,.card+.acard{margin-top:14px}
+.clbl{font-family:var(--mono);font-size:9px;color:var(--a);text-transform:uppercase;letter-spacing:2px;margin-bottom:14px;display:flex;align-items:center;gap:5px}
+
+/* ── FORM ── */
+.fgrid{display:grid;grid-template-columns:1fr 34px 1fr 1fr 130px;gap:9px;align-items:end}
+.fgrid2{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:9px;margin-top:9px}
+@media(max-width:680px){.fgrid{grid-template-columns:1fr 1fr}.swpw{display:none}.fgrid2{grid-template-columns:1fr 1fr}}
+.fg{display:flex;flex-direction:column;gap:4px}
+.lbl{font-size:11px;font-weight:600;color:var(--t3)}
+.lbl-s{font-weight:400;color:var(--t5);font-size:10px}
+.aw{position:relative}
+.inp{width:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);color:var(--t1);font-family:var(--sans);font-size:13px;font-weight:500;padding:9px 12px;outline:none;transition:border-color .15s,box-shadow .15s;-webkit-appearance:none}
+.inp:focus{border-color:rgba(245,158,11,.5);box-shadow:0 0 0 3px rgba(245,158,11,.1)}
+.inp::placeholder{color:var(--t5);font-weight:400}
+.inp[type=date]::-webkit-calendar-picker-indicator{filter:invert(.4) sepia(1) saturate(3) hue-rotate(10deg);cursor:pointer;opacity:.7}
+.inp[type=date]::-webkit-calendar-picker-indicator:hover{opacity:1}
+select.inp option{background:var(--bg3)}
+.ipin{position:absolute;right:9px;top:50%;transform:translateY(-50%);font-family:var(--mono);font-size:10px;font-weight:500;color:var(--a);background:rgba(245,158,11,.1);padding:2px 6px;border-radius:4px;pointer-events:none;display:none}
+.acbox{position:absolute;top:calc(100% + 3px);left:0;right:0;background:var(--bg3);border:1px solid var(--line2);border-radius:11px;overflow:hidden;z-index:300;box-shadow:0 16px 48px rgba(0,0,0,.65);display:none;max-height:220px;overflow-y:auto}
+.acbox::-webkit-scrollbar{width:4px}.acbox::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+.acr{padding:8px 12px;cursor:pointer;display:flex;align-items:center;gap:9px;transition:background .1s}
+.acr:hover{background:rgba(245,158,11,.08)}
+.ac-iata{font-family:var(--mono);font-size:15px;font-weight:600;color:var(--a);min-width:36px}
+.ac-city{font-size:12px;font-weight:600}.ac-name{font-size:11px;color:var(--t3);margin-top:1px}
+.swpw{display:flex;align-items:center;justify-content:center;padding-bottom:1px}
+.swpbtn{width:32px;height:32px;background:var(--bg2);border:1px solid var(--line2);border-radius:7px;color:var(--t3);cursor:pointer;font-size:13px;transition:all .2s;display:flex;align-items:center;justify-content:center}
+.swpbtn:hover{border-color:var(--a);color:var(--a);transform:rotate(180deg)}
+
+/* ── BUTTONS ── */
+.btn{border:none;border-radius:var(--r);font-family:var(--sans);font-weight:700;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none!important}
+.btn-amber{background:linear-gradient(135deg,#92400e,#f59e0b);color:#fff;padding:9px 18px;box-shadow:0 2px 12px rgba(245,158,11,.2)}
+.btn-amber:hover:not(:disabled){filter:brightness(1.1);box-shadow:0 4px 18px rgba(245,158,11,.35);transform:translateY(-1px)}
+.btn-green{background:linear-gradient(135deg,#065f46,#10b981);color:#fff;padding:9px 18px;width:100%;justify-content:center}
+.btn-green:hover:not(:disabled){filter:brightness(1.1);transform:translateY(-1px)}
+.btn-ghost{background:var(--bg2);border:1px solid var(--line2);color:var(--t2);padding:8px 13px}
+.btn-ghost:hover{border-color:var(--a);color:var(--a)}
+.btn-red{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);color:var(--red);padding:6px 11px;font-size:12px}
+.btn-red:hover{background:rgba(239,68,68,.15)}
+.btn-blue{background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.2);color:#93c5fd;padding:6px 11px;font-size:12px}
+.btn-blue:hover{background:rgba(59,130,246,.2)}
+
+/* ── FLIGHT RESULTS ── */
+.rhdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px;padding:0 2px}
+.rcount{font-size:12px;color:var(--t3)}.rcount b{color:var(--a);font-size:17px}
+.flist{display:flex;flex-direction:column;gap:7px}
+
+/* KEY FIX: flight cards must NOT create a new stacking context via transform on hover
+   Use box-shadow only for hover, keep position:static so book dropdown can escape */
+.fc{background:var(--bg1);border:1px solid var(--line);border-radius:var(--r2);padding:15px 18px;
+  display:grid;grid-template-columns:68px 1fr auto auto;gap:14px;align-items:center;
+  transition:border-color .18s,box-shadow .18s;
+  animation:up .22s ease both;opacity:0;position:relative}
+.fc:hover{border-color:rgba(245,158,11,.28);box-shadow:0 6px 28px rgba(0,0,0,.35)}
+.fc.best{border-color:rgba(245,158,11,.4);background:linear-gradient(135deg,var(--bg1),rgba(245,158,11,.025))}
+@media(max-width:580px){.fc{grid-template-columns:56px 1fr}.fmeta,.pcol{grid-column:2}}
+
+.alg{display:flex;flex-direction:column;align-items:center;gap:2px}
+.albdg{width:34px;height:34px;border-radius:8px;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10px;font-weight:600;color:var(--a);border:1px solid var(--line2)}
+.alnm{font-size:9px;color:var(--t3);text-align:center;line-height:1.2;margin-top:2px}
+.ftg{display:flex;align-items:center;gap:10px}
+.tblk{text-align:center}
+.ttim{font-family:var(--mono);font-size:20px;font-weight:500;letter-spacing:-.5px}
+.tiata{font-family:var(--mono);font-size:9px;color:var(--t3);margin-top:1px}
+.fp{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:0 6px}
+.fln{width:100%;display:flex;align-items:center;gap:3px}
+.fdot{width:4px;height:4px;border-radius:50%;border:1.5px solid var(--t5);flex-shrink:0}
+.frul{flex:1;height:1px;background:var(--t5)}
+.fpl{color:var(--a);font-size:11px}
+.fdur{font-size:9px;color:var(--t3);font-family:var(--mono)}
+.fst{font-size:8px;font-family:var(--mono)}.fst.ns{color:var(--green)}.fst.st{color:var(--a)}
+.fmeta{display:flex;flex-direction:column;gap:3px;min-width:52px}
+.fnum{font-family:var(--mono);font-size:9px;color:var(--t5)}
+.srcb{font-family:var(--mono);font-size:8px;padding:2px 5px;border-radius:3px;text-align:center}
+.src-gf{background:rgba(59,130,246,.12);color:#93c5fd}
+.src-df{background:rgba(16,185,129,.1);color:#6ee7b7}
+.src-lv{background:rgba(245,158,11,.1);color:var(--a)}
+.pcol{text-align:right}
+.besttag{font-family:var(--mono);font-size:7px;color:var(--a);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.25);padding:2px 6px;border-radius:3px;text-transform:uppercase;letter-spacing:1px;margin-bottom:3px;display:inline-block}
+.prc{font-family:var(--mono);font-size:21px;font-weight:500;letter-spacing:-1px}
+.pcur{font-size:12px;color:var(--t2)}
+.pper{font-size:9px;color:var(--t5);margin-top:1px}
+
+/* ── BOOK DROPDOWN — FIXED z-index ── */
+/* The dropdown must be OUTSIDE the fc grid stacking context */
+/* Solution: use position:fixed computed from the button's getBoundingClientRect */
+.bk-btn{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.28);border-radius:7px;color:var(--a);font-family:var(--mono);font-size:10px;font-weight:500;padding:5px 8px 5px 11px;cursor:pointer;display:flex;align-items:center;gap:4px;transition:background .12s;white-space:nowrap;margin-top:7px}
+.bk-btn:hover{background:rgba(245,158,11,.2)}
+.bk-btn .arr{font-size:8px;transition:transform .15s}
+.bk-btn.open .arr{transform:rotate(180deg)}
+
+/* Dropdown rendered at body level via JS, positioned with fixed */
+.bk-menu{position:fixed;background:var(--bg3);border:1px solid var(--line2);border-radius:11px;padding:5px;z-index:9999;min-width:170px;box-shadow:0 12px 40px rgba(0,0,0,.7);display:none}
+.bk-menu.show{display:block;animation:up .15s ease}
+.bk-link{display:block;padding:8px 11px;font-size:12px;color:var(--t2);text-decoration:none;border-radius:6px;transition:background .1s;font-family:var(--sans);white-space:nowrap}
+.bk-link:hover{background:rgba(245,158,11,.1);color:var(--a)}
+.bk-link.primary{color:var(--t1);font-weight:600}
+.bk-divider{height:1px;background:var(--line);margin:4px 6px}
+
+/* ── ALERT FORM ── */
+.acard{background:var(--bg1);border:1px solid rgba(245,158,11,.15);border-radius:var(--r2);padding:22px;margin-top:14px}
+.acard-ttl{font-size:14px;font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:7px}
+.acard-desc{font-size:12px;color:var(--t3);margin-bottom:16px;line-height:1.6}
+.agrid3{display:grid;grid-template-columns:1fr 1fr 160px;gap:11px;margin-bottom:12px}
+@media(max-width:600px){.agrid3{grid-template-columns:1fr}}
+.notif-row{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:12px}
+@media(max-width:480px){.notif-row{grid-template-columns:1fr}}
+.notif-hint{font-size:11px;color:var(--t4);margin-top:5px;line-height:1.5}
+.notif-hint a{color:var(--blue);text-decoration:none}
+.notif-hint a:hover{text-decoration:underline}
+
+/* ── MY ALERTS ── */
+.lookup{display:flex;gap:8px;margin-bottom:16px;align-items:flex-end;flex-wrap:wrap}
+.lookup .inp{max-width:280px}
+.alist{display:flex;flex-direction:column;gap:11px}
+.alrtcard{background:var(--bg1);border:1px solid var(--line);border-radius:var(--r2);padding:16px 20px}
+.atop{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:13px}
+.aroute{font-size:15px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.acodes{font-family:var(--mono);font-size:11px;color:var(--t3)}
+.adt{font-family:var(--mono);font-size:10px;color:var(--t3);margin-top:3px}
+.abtns{display:flex;gap:6px;flex-shrink:0}
+.s4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:11px}
+@media(max-width:520px){.s4{grid-template-columns:1fr 1fr}}
+.sbox{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center}
+.slbl{font-family:var(--mono);font-size:8px;color:var(--t5);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px}
+.sval{font-family:var(--mono);font-size:15px;font-weight:500}
+.sval.a{color:var(--a)}.sval.g{color:var(--green);font-size:12px}.sval.w{color:var(--t2)}
+.minch{height:65px;background:var(--bg);border:1px solid var(--line);border-radius:7px;overflow:hidden;padding:5px}
+.nbadges{display:flex;gap:5px;margin-top:8px;flex-wrap:wrap}
+.nbadge{font-family:var(--mono);font-size:9px;padding:2px 7px;border-radius:4px}
+.nb-em{background:rgba(245,158,11,.1);color:var(--a)}
+.nb-tg{background:rgba(59,130,246,.1);color:#93c5fd}
+
+/* ── STATUS TAB ── */
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:480px){.sgrid{grid-template-columns:1fr}}
+.scard{padding:11px 13px;background:var(--bg);border:1px solid var(--line);border-radius:9px;display:flex;align-items:center;gap:10px}
+.sc-info{flex:1}.sc-name{font-size:12px;font-weight:600}.sc-sub{font-size:10px;color:var(--t4);margin-top:1px}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+@media(max-width:480px){.tgrid{grid-template-columns:1fr}}
+.tc2{background:var(--bg2);border:1px solid var(--line2);border-radius:10px;padding:14px}
+.tc2-ttl{font-size:12px;font-weight:600;margin-bottom:3px}
+.tc2-desc{font-size:11px;color:var(--t3);margin-bottom:10px;line-height:1.5}
+
+/* ── MODAL ── */
+.overlay{position:fixed;inset:0;background:rgba(9,9,11,.92);backdrop-filter:blur(8px);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s}
+.overlay.open{opacity:1;pointer-events:all}
+.modal{background:var(--bg1);border:1px solid var(--line2);border-radius:18px;padding:22px;width:100%;max-width:700px;max-height:88vh;overflow-y:auto;box-shadow:0 24px 80px rgba(0,0,0,.8);transform:scale(.96);transition:transform .2s}
+.overlay.open .modal{transform:scale(1)}
+.modal-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px}
+.modal-ttl{font-size:16px;font-weight:700}.modal-sub{font-size:11px;color:var(--t3);margin-top:2px;font-family:var(--mono)}
+.xbtn{background:var(--bg2);border:1px solid var(--line);border-radius:7px;color:var(--t3);width:28px;height:28px;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;transition:all .13s;flex-shrink:0}
+.xbtn:hover{color:var(--t1)}
+.chwrap{height:240px;margin-bottom:14px}
+.aipanel{background:var(--bg2);border:1px solid rgba(245,158,11,.12);border-radius:11px;padding:15px 18px;display:flex;gap:12px;align-items:flex-start}
+.aiico{font-size:22px;flex-shrink:0;margin-top:1px}
+.ailbl{font-family:var(--mono);font-size:8px;text-transform:uppercase;letter-spacing:2px;color:var(--a);margin-bottom:4px;display:flex;align-items:center;gap:5px}
+.trpill{padding:2px 6px;border-radius:3px;font-size:8px}
+.tr-rising{background:rgba(239,68,68,.1);color:#fca5a5}
+.tr-falling{background:rgba(16,185,129,.1);color:#6ee7b7}
+.tr-stable{background:rgba(245,158,11,.1);color:var(--a)}
+.aitxt{font-size:12px;color:var(--t2);line-height:1.65}
+.aisub{font-family:var(--mono);font-size:9px;color:var(--t5);margin-top:4px}
+
+/* ── MISC ── */
+.empty{text-align:center;padding:48px 20px}
+.empty-ico{font-size:48px;margin-bottom:12px;opacity:.35}
+.empty h3{font-size:14px;color:var(--t2);margin-bottom:5px}.empty p{font-size:12px;color:var(--t3)}
+.loading{display:flex;align-items:center;justify-content:center;padding:40px;gap:9px;color:var(--t3);font-size:12px}
+.spin{width:16px;height:16px;border:2px solid rgba(245,158,11,.2);border-top-color:var(--a);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tbox{position:fixed;bottom:20px;right:20px;z-index:9000;display:flex;flex-direction:column;gap:6px}
+.toast{background:var(--bg3);border-radius:10px;padding:11px 15px;display:flex;align-items:flex-start;gap:9px;font-size:12px;min-width:240px;max-width:340px;animation:tin .22s ease;border-left:3px solid;box-shadow:0 8px 32px rgba(0,0,0,.5);line-height:1.4}
+.toast.s{border-color:var(--green)}.toast.e{border-color:var(--red)}.toast.i{border-color:var(--a)}
+@keyframes tin{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<nav>
+  <div class="logo">
+    <div class="lmark">✈</div>
+    <div>
+      <div class="lname">Sky<b>Watch</b> AI</div>
+      <div class="lsub">Smart Flight Alerts</div>
+    </div>
+  </div>
+  <div class="npill"><div class="dot"></div><span id="mlbl">Connecting…</span></div>
+</nav>
+
+<!-- LIVE TICKER -->
+<div class="ticker">
+  <div class="tick-lbl">Live</div>
+  <div class="tick-scroll">
+    <div class="tick-track" id="tick-track">
+      <div class="tick-item"><b>BLR→DEL</b> ₹6,800 <span class="tick-dn">↓8%</span></div>
+      <div class="tick-item"><b>DEL→JAI</b> ₹3,800 <span class="tick-dn">↓12%</span></div>
+      <div class="tick-item"><b>BLR→JAI</b> ₹7,500 <span class="tick-fl">→</span></div>
+      <div class="tick-item"><b>BOM→GOI</b> ₹5,500 <span class="tick-up">↑5%</span></div>
+      <div class="tick-item"><b>BLR→BOM</b> ₹5,200 <span class="tick-dn">↓4%</span></div>
+      <div class="tick-item"><b>DEL→BOM</b> ₹6,200 <span class="tick-dn">↓6%</span></div>
+      <div class="tick-item"><b>BLR→HYD</b> ₹3,800 <span class="tick-dn">↓3%</span></div>
+      <div class="tick-item"><b>BLR→CCU</b> ₹7,800 <span class="tick-up">↑2%</span></div>
+      <div class="tick-item"><b>BLR→DEL</b> ₹6,800 <span class="tick-dn">↓8%</span></div>
+      <div class="tick-item"><b>DEL→JAI</b> ₹3,800 <span class="tick-dn">↓12%</span></div>
+      <div class="tick-item"><b>BLR→JAI</b> ₹7,500 <span class="tick-fl">→</span></div>
+      <div class="tick-item"><b>BOM→GOI</b> ₹5,500 <span class="tick-up">↑5%</span></div>
+      <div class="tick-item"><b>BLR→BOM</b> ₹5,200 <span class="tick-dn">↓4%</span></div>
+      <div class="tick-item"><b>DEL→BOM</b> ₹6,200 <span class="tick-dn">↓6%</span></div>
+      <div class="tick-item"><b>BLR→HYD</b> ₹3,800 <span class="tick-dn">↓3%</span></div>
+      <div class="tick-item"><b>BLR→CCU</b> ₹7,800 <span class="tick-up">↑2%</span></div>
+    </div>
+  </div>
+  <button class="tick-refresh" onclick="loadTicker()" title="Refresh prices">↻</button>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab on" onclick="goTab('search',this)">🔍 Search Flights</button>
+  <button class="tab" onclick="goTab('alerts',this)">🔔 My Alerts</button>
+  <button class="tab" onclick="goTab('status',this)">⚙ Status</button>
+</div>
+
+<!-- ══════ SEARCH TAB ══════ -->
+<div class="pnl on" id="pnl-search">
+  <div class="card">
+    <div class="clbl">✦ Find flights</div>
+    <div class="fgrid">
+      <div class="fg">
+        <label class="lbl">From</label>
+        <div class="aw">
+          <input class="inp" id="if" type="text" placeholder="City or airport code…" autocomplete="off"
+            oninput="doAc(this,'f')" onblur="closeAc('f',250)">
+          <div class="ipin" id="pin-f"></div>
+          <div class="acbox" id="ac-f"></div>
+        </div>
+      </div>
+      <div class="swpw"><button class="swpbtn" onclick="swap()" title="Swap">⇄</button></div>
+      <div class="fg">
+        <label class="lbl">To</label>
+        <div class="aw">
+          <input class="inp" id="it" type="text" placeholder="City or airport code…" autocomplete="off"
+            oninput="doAc(this,'t')" onblur="closeAc('t',250)">
+          <div class="ipin" id="pin-t"></div>
+          <div class="acbox" id="ac-t"></div>
+        </div>
+      </div>
+      <div class="fg">
+        <label class="lbl">Departure date</label>
+        <input class="inp" id="idate" type="date">
+      </div>
+      <div class="fg">
+        <label class="lbl">&nbsp;</label>
+        <button class="btn btn-amber" id="sbtn" onclick="doSearch()" style="height:38px;width:100%">Search →</button>
+      </div>
+    </div>
+    <div class="fgrid2">
+      <div class="fg">
+        <label class="lbl">Return <span class="lbl-s">(optional)</span></label>
+        <input class="inp" id="iret" type="date">
+      </div>
+      <div class="fg">
+        <label class="lbl">Passengers</label>
+        <select class="inp" id="ipax">
+          <option value="1">1 Adult</option><option value="2">2 Adults</option>
+          <option value="3">3 Adults</option><option value="4">4 Adults</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label class="lbl">Cabin</label>
+        <select class="inp" id="icab">
+          <option value="ECONOMY">Economy</option>
+          <option value="PREMIUM_ECONOMY">Premium Economy</option>
+          <option value="BUSINESS">Business</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label class="lbl">Sort by</label>
+        <select class="inp" id="isort" onchange="resort()">
+          <option value="price">Lowest price</option>
+          <option value="duration">Shortest flight</option>
+          <option value="departure">Earliest departure</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div id="results">
+    <div class="empty"><div class="empty-ico">✈️</div>
+      <h3>Search for flights above</h3>
+      <p>Real-time prices from Google Flights — type any Indian city or airport</p>
+    </div>
+  </div>
+
+  <!-- Alert setup -->
+  <div class="acard" id="aform" style="display:none">
+    <div class="acard-ttl">🔔 Set a price alert</div>
+    <p class="acard-desc">We automatically check prices every 2 hours. When your target is reached, you get an instant <b>Email + Telegram</b> notification with working booking links.</p>
+
+    <div class="agrid3">
+      <div class="fg">
+        <label class="lbl">Your email *</label>
+        <input class="inp" id="a-email" type="email" placeholder="you@example.com">
+      </div>
+      <div class="fg">
+        <label class="lbl">Target price (₹) *</label>
+        <input class="inp" id="a-price" type="number" placeholder="e.g. 6500" min="500">
+      </div>
+      <div style="display:flex;align-items:flex-end">
+        <button class="btn btn-green" id="abtn" onclick="setAlert()">🔔 Set Alert</button>
+      </div>
+    </div>
+
+    <div class="notif-row">
+      <div class="fg">
+        <label class="lbl">Telegram Chat ID <span class="lbl-s">(for instant alerts)</span></label>
+        <input class="inp" id="a-tgid" type="text" placeholder="Your Telegram Chat ID">
+        <div class="notif-hint">
+          Get your ID: message <a href="https://t.me/userinfobot" target="_blank">@userinfobot</a> on Telegram → it replies with your Chat ID instantly.
+          Also make sure you've messaged your bot at least once.
+        </div>
+      </div>
+      <div class="fg">
+        <label class="lbl">Notifications you'll receive</label>
+        <div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:11px 13px;font-size:12px;color:var(--t3);line-height:1.8">
+          ✅ <b style="color:var(--t2)">Confirmation email</b> — right when you set alert<br>
+          ✅ <b style="color:var(--t2)">Telegram message</b> — confirmed immediately<br>
+          🔔 <b style="color:var(--t2)">Price drop alert</b> — email + Telegram when target hit
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MY ALERTS TAB ══════ -->
+<div class="pnl" id="pnl-alerts">
+  <div class="lookup">
+    <input class="inp" id="lookup-em" type="email" placeholder="your@email.com">
+    <button class="btn btn-amber" onclick="loadAlerts()">Load Alerts →</button>
+    <button class="btn btn-ghost" onclick="doCheck()" title="Manually run price check">⟳ Check Now</button>
+  </div>
+  <div id="alerts-area">
+    <div class="empty"><div class="empty-ico">🔔</div>
+      <h3>Enter your email above</h3><p>All your active price alerts appear here</p></div>
+  </div>
+</div>
+
+<!-- ══════ STATUS TAB ══════ -->
+<div class="pnl" id="pnl-status">
+  <div class="card" style="margin-bottom:14px">
+    <div class="clbl">✦ System status</div>
+    <div class="sgrid" id="health-out"><div class="loading"><div class="spin"></div>Loading…</div></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+      <button class="btn btn-ghost" onclick="loadHealth()" style="font-size:12px">↻ Refresh</button>
+      <button class="btn btn-ghost" onclick="doCheck()" style="font-size:12px">⟳ Run Price Check</button>
+    </div>
+  </div>
+  <div class="tgrid">
+    <div class="tc2">
+      <div class="tc2-ttl">📧 Test Email</div>
+      <div class="tc2-desc">Sends a test email to verify Gmail SMTP is working.</div>
+      <div class="fg" style="margin-bottom:9px">
+        <label class="lbl">Send to</label>
+        <input class="inp" id="t-email" type="email" placeholder="your@email.com">
+      </div>
+      <button class="btn btn-amber" onclick="testEmail()" style="width:100%">Send Test Email</button>
+    </div>
+    <div class="tc2">
+      <div class="tc2-ttl">📱 Test Telegram</div>
+      <div class="tc2-desc">Sends a test message to your Telegram to verify it works.</div>
+      <div class="fg" style="margin-bottom:9px">
+        <label class="lbl">Chat ID <span class="lbl-s">(blank = use .env default)</span></label>
+        <input class="inp" id="t-tgid" type="text" placeholder="Leave blank for .env default">
+      </div>
+      <button class="btn btn-amber" onclick="testTelegram()" style="width:100%">Send Test Telegram</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /app -->
+
+<!-- MODAL -->
+<div class="overlay" id="modal" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-top">
+      <div><div class="modal-ttl" id="m-ttl">Price History</div><div class="modal-sub" id="m-sub"></div></div>
+      <button class="xbtn" onclick="closeModal()">✕</button>
+    </div>
+    <div class="chwrap"><canvas id="pch"></canvas></div>
+    <div id="m-analysis"></div>
+  </div>
+</div>
+
+<!-- Book dropdown menu — appended to body to escape z-index stacking contexts -->
+<div class="bk-menu" id="bk-menu"></div>
+
+<div class="tbox" id="tbox"></div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────────────────────
+const S = { fIata:'', fCity:'', tIata:'', tCity:'', flights:[], ctx:null, chart:null };
+const API = '/api';
+let activeBkBtn = null; // track which book button opened the menu
+
+// ── INIT ───────────────────────────────────────────────────────────────────────
+addEventListener('DOMContentLoaded', async () => {
+  const tom = new Date(); tom.setDate(tom.getDate()+1);
+  const iso = tom.toISOString().split('T')[0];
+  document.getElementById('idate').min = iso;
+  document.getElementById('iret').min  = iso;
+  document.getElementById('idate').addEventListener('change', e => {
+    document.getElementById('iret').min = e.target.value || iso;
+    if (document.getElementById('iret').value < e.target.value)
+      document.getElementById('iret').value = '';
+  });
+
+  // Close book menu on outside click
+  document.addEventListener('click', e => {
+    const menu = document.getElementById('bk-menu');
+    if (activeBkBtn && !activeBkBtn.contains(e.target) && !menu.contains(e.target)) {
+      closeBkMenu();
+    }
+  });
+
+  // Close book menu on scroll
+  window.addEventListener('scroll', closeBkMenu, { passive: true });
+
+  // Health check
+  try {
+    const h = await apiFetch('/health');
+    const el = document.getElementById('mlbl');
+    el.textContent = h.mode === 'live' ? 'Live prices' : 'Prices active';
+    if (h.mode !== 'live') el.style.color = '#f59e0b';
+    renderHealth(h);
+  } catch {}
+
+  loadTicker();
+});
+
+// ── TICKER ────────────────────────────────────────────────────────────────────
+async function loadTicker() {
+  try {
+    const data = await apiFetch('/ticker');
+    if (!data?.length) return;
+    const html = data.map(d => {
+      const cls  = d.change > 0 ? 'tick-up' : d.change < 0 ? 'tick-dn' : 'tick-fl';
+      const sign = d.change > 0 ? `↑${Math.abs(d.change)}%` : d.change < 0 ? `↓${Math.abs(d.change)}%` : '→';
+      return `<div class="tick-item"><b>${d.from}→${d.to}</b> ₹${d.price.toLocaleString('en-IN')} <span class="${cls}">${sign}</span></div>`;
+    }).join('');
+    document.getElementById('tick-track').innerHTML = html + html;
+  } catch {}
+}
+
+// ── TABS ──────────────────────────────────────────────────────────────────────
+function goTab(id, btn) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('on'));
+  document.querySelectorAll('.pnl').forEach(p => p.classList.remove('on'));
+  btn.classList.add('on');
+  document.getElementById('pnl-'+id).classList.add('on');
+  if (id === 'status') loadHealth();
+}
+
+// ── AUTOCOMPLETE ──────────────────────────────────────────────────────────────
+let acT = null;
+function doAc(inp, f) {
+  clearTimeout(acT);
+  const q = inp.value.trim();
+  if (f==='f') { S.fIata=''; showPin('f',''); } else { S.tIata=''; showPin('t',''); }
+  if (q.length < 2) return closeAc(f,0);
+  acT = setTimeout(async () => {
+    const list = await apiFetch(`/airports?q=${encodeURIComponent(q)}`).catch(()=>[]);
+    const el = document.getElementById('ac-'+f);
+    if (!list.length) { el.style.display='none'; return; }
+    el.innerHTML = list.map(a =>
+      `<div class="acr" onclick="pickAp('${f}','${a.iata}','${esc(a.city)}')">
+        <div class="ac-iata">${a.iata}</div>
+        <div><div class="ac-city">${a.city}</div><div class="ac-name">${a.name}</div></div>
+      </div>`).join('');
+    el.style.display = 'block';
+  }, 160);
+}
+function pickAp(f, iata, city) {
+  if (f==='f') { S.fIata=iata; S.fCity=city; document.getElementById('if').value=city; }
+  else         { S.tIata=iata; S.tCity=city; document.getElementById('it').value=city; }
+  showPin(f, iata); closeAc(f,0);
+}
+function showPin(f, code) {
+  const el = document.getElementById('pin-'+f);
+  el.textContent=code; el.style.display=code?'block':'none';
+}
+function closeAc(f,d) { setTimeout(()=>{ const e=document.getElementById('ac-'+f); if(e) e.style.display='none'; },d); }
+function swap() {
+  const ti=S.fIata,tc=S.fCity;
+  S.fIata=S.tIata; S.fCity=S.tCity; S.tIata=ti; S.tCity=tc;
+  document.getElementById('if').value=S.fCity;
+  document.getElementById('it').value=S.tCity;
+  showPin('f',S.fIata); showPin('t',S.tIata);
+}
+
+// ── SEARCH ────────────────────────────────────────────────────────────────────
+async function doSearch() {
+  if (!S.fIata) return toast('Please select a departure airport','e');
+  if (!S.tIata) return toast('Please select a destination airport','e');
+  const date = document.getElementById('idate').value;
+  if (!date) return toast('Please select a travel date','e');
+
+  const btn = document.getElementById('sbtn');
+  btn.disabled=true; btn.innerHTML='<div class="spin"></div>';
+  document.getElementById('results').innerHTML='<div class="loading"><div class="spin"></div> Searching flights…</div>';
+  document.getElementById('aform').style.display='none';
+
+  try {
+    const pax=document.getElementById('ipax').value, cab=document.getElementById('icab').value;
+    const d = await apiFetch(`/search?from=${S.fIata}&to=${S.tIata}&date=${date}&pax=${pax}&cabin=${cab}`);
+    S.flights = d.flights||[];
+    S.ctx = { from:S.fIata, to:S.tIata, fCity:S.fCity, tCity:S.tCity, date, pax, cab };
+    renderResults(S.flights);
+    document.getElementById('aform').style.display='block';
+    if (S.flights.length)
+      document.getElementById('a-price').value = Math.round(S.flights[0].priceInr * 0.88 / 50) * 50;
+  } catch(e) {
+    document.getElementById('results').innerHTML=`<div class="empty"><div class="empty-ico">⚠️</div><h3>Search failed</h3><p>${e.message}</p></div>`;
+  } finally { btn.disabled=false; btn.innerHTML='Search →'; }
+}
+
+function resort() {
+  const by=document.getElementById('isort').value;
+  const s=[...S.flights].sort((a,b)=>
+    by==='price'?a.priceInr-b.priceInr:
+    by==='duration'?a.durationMinutes-b.durationMinutes:
+    new Date(a.departureTime)-new Date(b.departureTime));
+  renderResults(s);
+}
+
+function renderResults(flights) {
+  const el=document.getElementById('results');
+  if (!flights.length) {
+    el.innerHTML='<div class="empty"><div class="empty-ico">🔍</div><h3>No flights found</h3><p>Try different dates or check a nearby airport</p></div>';
+    return;
+  }
+  const low=Math.min(...flights.map(f=>f.priceInr));
+  el.innerHTML=`<div class="rhdr"><div class="rcount"><b>${flights.length}</b> flights · ${S.fCity} → ${S.tCity}</div></div>
+  <div class="flist">${flights.map((f,i)=>flCard(f,i,low)).join('')}</div>`;
+}
+
+function flCard(f, i, low) {
+  const best=f.priceInr===low;
+  const dep=fmtT(f.departureTime),arr=fmtT(f.arrivalTime);
+  const h=Math.floor((f.durationMinutes||0)/60),m=(f.durationMinutes||0)%60;
+  const sc=f.source==='Google Flights'?'src-gf':f.source==='Duffel'?'src-df':'src-lv';
+  const sl=f.source==='Google Flights'?'Google':f.source==='Duffel'?'Duffel':'Live';
+  // Encode booking URLs safely
+  const urls = JSON.stringify(f.allBookingUrls||{}).replace(/"/g,'&quot;');
+  return `
+  <div class="fc${best?' best':''}" style="animation-delay:${i*.04}s">
+    <div class="alg"><div class="albdg">${(f.airlineCode||f.airline.slice(0,2)).toUpperCase()}</div><div class="alnm">${f.airline}</div></div>
+    <div class="ftg">
+      <div class="tblk"><div class="ttim">${dep}</div><div class="tiata">${S.fIata}</div></div>
+      <div class="fp">
+        <div class="fln"><div class="fdot"></div><div class="frul"></div><div class="fpl">✈</div><div class="frul"></div><div class="fdot"></div></div>
+        <div class="fdur">${h}h ${m}m</div>
+        <div class="fst ${f.stops===0?'ns':'st'}">${f.stops===0?'Non-stop':f.stops+' stop'}</div>
+      </div>
+      <div class="tblk"><div class="ttim">${arr}</div><div class="tiata">${S.tIata}</div></div>
+    </div>
+    <div class="fmeta"><div class="fnum">${f.flightNumber||'—'}</div><div class="srcb ${sc}">${sl}</div></div>
+    <div class="pcol">
+      ${best?'<div class="besttag">Best price</div>':''}
+      <div class="prc"><span class="pcur">₹</span>${f.priceInr.toLocaleString('en-IN')}</div>
+      <div class="pper">per person</div>
+      <button class="bk-btn" onclick="toggleBkMenu(this,'${urls}')" data-urls="${urls}">
+        Book <span class="arr">▾</span>
+      </button>
+    </div>
+  </div>`;
+}
+
+// ── BOOK DROPDOWN — rendered at body level, position:fixed ────────────────────
+function toggleBkMenu(btn, urlsJson) {
+  const menu = document.getElementById('bk-menu');
+  if (activeBkBtn === btn && menu.classList.contains('show')) {
+    closeBkMenu(); return;
+  }
+
+  try {
+    const urls = JSON.parse(urlsJson.replace(/&quot;/g, '"'));
+    const links = [
+      urls.cleartrip  ? `<a class="bk-link primary" href="${urls.cleartrip}"  target="_blank" rel="noopener">✈ Cleartrip</a>` : '',
+      '<div class="bk-divider"></div>',
+      urls.ixigo      ? `<a class="bk-link" href="${urls.ixigo}"      target="_blank" rel="noopener">Ixigo</a>` : '',
+      urls.makemytrip ? `<a class="bk-link" href="${urls.makemytrip}" target="_blank" rel="noopener">MakeMyTrip</a>` : '',
+      urls.easemytrip ? `<a class="bk-link" href="${urls.easemytrip}" target="_blank" rel="noopener">EaseMyTrip</a>` : '',
+      urls.google     ? `<a class="bk-link" href="${urls.google}"     target="_blank" rel="noopener">Google Flights</a>` : '',
+    ].filter(Boolean).join('');
+
+    menu.innerHTML = links;
+
+    // Position the menu using fixed coords from the button's bounding rect
+    const rect = btn.getBoundingClientRect();
+    const menuW = 175;
+    let left = rect.right - menuW;
+    let top  = rect.bottom + 4;
+    // Keep within viewport
+    if (left < 8) left = 8;
+    if (top + 200 > window.innerHeight) top = rect.top - 208;
+
+    menu.style.left   = left + 'px';
+    menu.style.top    = top  + 'px';
+    menu.style.width  = menuW + 'px';
+    menu.classList.add('show');
+
+    btn.classList.add('open');
+    activeBkBtn = btn;
+  } catch(e) { console.error(e); }
+}
+
+function closeBkMenu() {
+  const menu = document.getElementById('bk-menu');
+  menu.classList.remove('show');
+  if (activeBkBtn) { activeBkBtn.classList.remove('open'); activeBkBtn = null; }
+}
+
+// ── SET ALERT ─────────────────────────────────────────────────────────────────
+async function setAlert() {
+  const email = document.getElementById('a-email').value.trim();
+  const price = document.getElementById('a-price').value;
+  const tgId  = document.getElementById('a-tgid').value.trim();
+
+  if (!email||!email.includes('@')) return toast('Please enter a valid email address','e');
+  if (!price||+price<500)           return toast('Enter a valid target price (min ₹500)','e');
+  if (!S.ctx)                        return toast('Please search for flights first','e');
+
+  const btn=document.getElementById('abtn');
+  btn.disabled=true; btn.textContent='Setting…';
+
+  try {
+    const d = await apiFetch('/alerts','POST',{
+      email,
+      fromIata:S.ctx.from, toIata:S.ctx.to,
+      fromCity:S.ctx.fCity, toCity:S.ctx.tCity,
+      travelDate:S.ctx.date,
+      returnDate:document.getElementById('iret').value||null,
+      pax:S.ctx.pax, cabin:S.ctx.cab,
+      targetPrice:+price,
+      tgChatId: tgId||null,
+    });
+    const cur = d.currentLowest ? `₹${d.currentLowest.toLocaleString('en-IN')}` : '—';
+    toast(`✅ Alert set! Current: ${cur}. Watching for ₹${(+price).toLocaleString('en-IN')}. Check your email for confirmation.`,'s');
+    btn.textContent='✓ Alert Active!';
+    document.getElementById('lookup-em').value = email;
+  } catch(e) {
+    toast('Failed to set alert: '+e.message,'e');
+    btn.disabled=false; btn.innerHTML='🔔 Set Alert';
+  }
+}
+
+// ── MY ALERTS ─────────────────────────────────────────────────────────────────
+async function loadAlerts() {
+  const email=document.getElementById('lookup-em').value.trim();
+  if (!email) return toast('Enter your email first','e');
+  const area=document.getElementById('alerts-area');
+  area.innerHTML='<div class="loading"><div class="spin"></div>Loading…</div>';
+  try {
+    const alerts=await apiFetch(`/alerts?email=${encodeURIComponent(email)}`);
+    if (!alerts.length) {
+      area.innerHTML='<div class="empty"><div class="empty-ico">🔕</div><h3>No alerts found</h3><p>Set one from the Search tab</p></div>';
+      return;
+    }
+    area.innerHTML=`<div class="alist">${alerts.map(alCard).join('')}</div>`;
+  } catch(e) {
+    area.innerHTML=`<div class="empty"><div class="empty-ico">⚠️</div><h3>Error</h3><p>${e.message}</p></div>`;
+  }
+}
+
+function alCard(a) {
+  const dt  = new Date(a.travel_date).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+  const low = a.lowest_price ? `₹${(+a.lowest_price).toLocaleString('en-IN')}` : 'Pending';
+  const sv  = a.lowest_price&&+a.lowest_price<+a.target_price
+    ? `₹${(+a.target_price-+a.lowest_price).toLocaleString('en-IN')} below` : 'Not yet';
+  const svc = a.lowest_price&&+a.lowest_price<+a.target_price ? 'g':'w';
+  return `
+  <div class="alrtcard" id="alc-${a.id}">
+    <div class="atop">
+      <div>
+        <div class="aroute">${a.from_city} → ${a.to_city} <span class="acodes">${a.from_iata}→${a.to_iata}</span></div>
+        <div class="adt">📅 ${dt} · ${a.passengers||1} pax · ${a.cabin||'ECONOMY'}</div>
+      </div>
+      <div class="abtns">
+        <button class="btn btn-ghost" onclick="openHist('${a.id}','${esc(a.from_city)} → ${esc(a.to_city)}','${dt}')" title="Price history">📊</button>
+        <button class="btn btn-blue"  onclick="testNotify('${a.id}')" title="Send test notification">🔔</button>
+        <button class="btn btn-red"   onclick="delAlert('${a.id}')">✕</button>
+      </div>
+    </div>
+    <div class="s4">
+      <div class="sbox"><div class="slbl">Target</div><div class="sval a">₹${(+a.target_price).toLocaleString('en-IN')}</div></div>
+      <div class="sbox"><div class="slbl">Lowest seen</div><div class="sval">${low}</div></div>
+      <div class="sbox"><div class="slbl">Savings</div><div class="sval ${svc}">${sv}</div></div>
+      <div class="sbox"><div class="slbl">Checks done</div><div class="sval">${a.data_points||0}</div></div>
+    </div>
+    <div class="minch"><canvas id="mc-${a.id}"></canvas></div>
+    <div class="nbadges">
+      <span class="nbadge nb-em">📧 Email</span>
+      <span class="nbadge nb-tg">📱 Telegram</span>
+    </div>
+  </div>`;
+}
+
+async function openHist(id, route, dt) {
+  document.getElementById('m-ttl').textContent=route;
+  document.getElementById('m-sub').textContent=`Travel: ${dt}`;
+  document.getElementById('m-analysis').innerHTML='<div class="loading"><div class="spin"></div>Loading…</div>';
+  document.getElementById('modal').classList.add('open');
+  try {
+    const [hist, detail]=await Promise.all([apiFetch(`/alerts/${id}/history`), apiFetch(`/alerts/${id}`)]);
+    drawChart(hist, detail.alert?.target_price);
+    const an=detail.analysis;
+    if (an) {
+      const tc=an.trend==='rising'?'tr-rising':an.trend==='falling'?'tr-falling':'tr-stable';
+      document.getElementById('m-analysis').innerHTML=`
+        <div class="aipanel"><div class="aiico">${an.aiPowered?'🤖':'📊'}</div>
+          <div><div class="ailbl">${an.aiPowered?'Groq LLaMA 3 AI':'Pattern analysis'}
+            <span class="trpill ${tc}">${an.trend||''} ${an.trendDir||''}</span></div>
+            <div class="aitxt">${an.recommendation||''}</div>
+            <div class="aisub">${an.insight||''} · Best time: ${an.bestTime||''}</div>
+          </div></div>`;
+    } else {
+      document.getElementById('m-analysis').innerHTML='<div style="font-size:11px;color:var(--t5);text-align:center;padding:8px">Analysis appears after first automated check</div>';
+    }
+  } catch {}
+}
+
+function drawChart(history, target) {
+  if (S.chart) { S.chart.destroy(); S.chart=null; }
+  const ctx=document.getElementById('pch').getContext('2d');
+  if (!history.length) {
+    ctx.fillStyle='#3f3f46'; ctx.font='13px Plus Jakarta Sans'; ctx.textAlign='center';
+    ctx.fillText('No price history yet — data builds with each check', 300, 120); return;
+  }
+  const labels=history.map(h=>{const d=new Date(h.fetched_at); return d.toLocaleDateString('en-IN',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});});
+  const prices=history.map(h=>h.price_inr);
+  const minP=Math.min(...prices);
+  S.chart=new Chart(ctx,{type:'line',data:{labels,datasets:[
+    {label:'Price (₹)',data:prices,borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.07)',
+     borderWidth:2,pointRadius:4,tension:.4,fill:true,pointBackgroundColor:prices.map(p=>p===minP?'#10b981':'#f59e0b')},
+    ...(target?[{label:`Target ₹${(+target).toLocaleString('en-IN')}`,data:history.map(()=>target),
+     borderColor:'#3b82f6',borderDash:[6,4],borderWidth:1.5,pointRadius:0,fill:false}]:[]),
+  ]},options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#71717a',font:{family:'JetBrains Mono',size:10}}},
+      tooltip:{backgroundColor:'#1c1c1f',borderColor:'rgba(245,158,11,.2)',borderWidth:1,
+        titleColor:'#f59e0b',bodyColor:'#d4d4d8',callbacks:{label:c=>` ₹${c.parsed.y.toLocaleString('en-IN')}`}}},
+    scales:{x:{ticks:{color:'#52525b',font:{family:'JetBrains Mono',size:9},maxRotation:40},grid:{color:'rgba(255,255,255,.04)'}},
+            y:{ticks:{color:'#52525b',font:{family:'JetBrains Mono',size:9},callback:v=>'₹'+v.toLocaleString('en-IN')},grid:{color:'rgba(255,255,255,.05)'}}}
+  }});
+}
+
+async function testNotify(id) {
+  toast('Sending test notification…','i');
+  try {
+    const r=await apiFetch(`/test/notify/${id}`,'POST');
+    const em=r.email?.ok, tg=r.telegram?.ok;
+    if (em||tg) toast(`✅ Sent! Email:${em?'✓':'✗'} Telegram:${tg?'✓':'✗'}`,'s');
+    else toast(`⚠ Failed. Email:${r.email?.reason||r.email?.error||'?'} | Telegram:${r.telegram?.reason||r.telegram?.error||'?'}`,'e');
+  } catch(e) { toast('Test failed: '+e.message,'e'); }
+}
+
+async function delAlert(id) {
+  if (!confirm('Remove this price alert?')) return;
+  await apiFetch(`/alerts/${id}`,'DELETE');
+  document.getElementById('alc-'+id)?.remove();
+  toast('Alert removed','i');
+}
+
+async function doCheck() {
+  await apiFetch('/admin/check','POST');
+  toast('Price check started — updates in ~30s','i');
+}
+
+function closeModal(e) {
+  if (!e||e.target===document.getElementById('modal'))
+    document.getElementById('modal').classList.remove('open');
+}
+
+// ── STATUS ────────────────────────────────────────────────────────────────────
+async function loadHealth() {
+  try { renderHealth(await apiFetch('/health')); } catch {}
+}
+
+function renderHealth(h) {
+  const el=document.getElementById('health-out');
+  if (!el) return;
+  const row=(icon,name,ok,sub)=>`
+    <div class="scard"><span style="font-size:18px">${icon}</span>
+      <div class="sc-info"><div class="sc-name">${name}</div><div class="sc-sub" style="color:${ok?'#6ee7b7':'#fca5a5'}">${sub}</div></div>
+      <span>${ok?'✅':'❌'}</span></div>`;
+  el.innerHTML = row('📡','SerpApi (Google Flights)',h.apis.serpapi,h.apis.serpapi?'Active — real prices':'Not set — demo prices')
+    + row('🤖','Groq AI (LLaMA 3)',h.apis.groq,h.apis.groq?'Active — AI analysis':'Not set — rule-based')
+    + row('📧','Gmail Email',h.apis.gmail,h.apis.gmail?'Configured':'Check GMAIL_USER + GMAIL_APP_PASSWORD in .env')
+    + row('📱','Telegram',h.apis.telegram,h.apis.telegram?'Active — instant alerts':'Add TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID to .env');
+  el.innerHTML+=`<div style="grid-column:1/-1;font-family:var(--mono);font-size:10px;color:var(--t5);padding-top:4px">v${h.version||'5'} · ${h.mode} mode · ${new Date(h.ts).toLocaleString('en-IN')}</div>`;
+}
+
+async function testEmail() {
+  const email=document.getElementById('t-email').value.trim();
+  if (!email) return toast('Enter an email address','e');
+  toast('Sending…','i');
+  const r=await apiFetch('/test/email','POST',{email}).catch(e=>({ok:false,error:e.message}));
+  r.ok ? toast(`✅ Email sent to ${email}! Check inbox (and spam).`,'s') : toast(`❌ Email failed: ${r.error||r.reason}`,'e');
+}
+
+async function testTelegram() {
+  const chatId=document.getElementById('t-tgid').value.trim();
+  toast('Sending…','i');
+  const r=await apiFetch('/test/telegram','POST',{chatId:chatId||undefined}).catch(e=>({ok:false,error:e.message}));
+  r.ok ? toast('✅ Telegram message sent! Check your bot.','s') : toast(`❌ Telegram failed: ${r.error||r.reason}`,'e');
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function fmtT(iso) {
+  try { return new Date(iso).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false}); }
+  catch { return (iso||'').slice(11,16)||'--:--'; }
+}
+function esc(s) { return (s||'').replace(/'/g,"\\'"); }
+function toast(msg, type='i') {
+  const el=document.createElement('div');
+  el.className=`toast ${type}`;
+  el.innerHTML=`<span>${type==='s'?'✅':type==='e'?'❌':'ℹ️'}</span><span>${msg}</span>`;
+  document.getElementById('tbox').appendChild(el);
+  setTimeout(()=>el.remove(), 6000);
+}
+async function apiFetch(path, method='GET', body=null) {
+  const opts={method,headers:{'Content-Type':'application/json'}};
+  if (body) opts.body=JSON.stringify(body);
+  const r=await fetch(API+path,opts);
+  const d=await r.json();
+  if (!r.ok) throw new Error(d.error||`HTTP ${r.status}`);
+  return d;
+}
+</script>
+</body>
+</html>
